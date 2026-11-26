@@ -16,8 +16,8 @@
     "server": "tsx server/proxy.ts",
     "preview:all": "concurrently \"npm run server\" \"vite preview --port 3000 --host 0.0.0.0\"",
     "dev:all": "concurrently \"npm run server\" \"npm run dev:app\"",
-    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint . --ext ts,tsx --format ./eslint-formatter.cjs",
-    "lint:fix": "ESLINT_USE_FLAT_CONFIG=false eslint . --ext ts,tsx --fix --format ./eslint-formatter.cjs",
+    "lint": "eslint . --format ./eslint-formatter.cjs",
+    "lint:fix": "eslint . --fix --format ./eslint-formatter.cjs",
     "type-check": "tsc --noEmit",
     "test": "vitest",
     "test:gui": "playwright test",
@@ -28,17 +28,23 @@
     "test:unit": "vitest tests/unit/",
     "test:watch": "vitest --watch",
     "mcp:start": "node .mcp/auto-test/index.js",
-    "qa:crawl": "tsx scripts/qa-crawl.ts"
+    "qa:crawl": "tsx scripts/qa-crawl.ts",
+    "auth:hash": "node scripts/hash-password.mjs",
+    "build:cloudflare": "node scripts/build-cloudflare.mjs",
+    "deploy:cloudflare": "npm run build:cloudflare && wrangler deploy",
+    "build:origin": "node scripts/build-origin.mjs",
+    "cf-typegen": "wrangler types .wrangler/worker-env.d.ts"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "cors": "^2.8.5",
+    "dompurify": "^3.4.17",
     "express": "^5.2.1",
     "express-rate-limit": "^8.6.1",
     "geist": "^1.7.2",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^0.564.0",
-    "marked": "^17.0.2",
+    "marked": "^18.0.9",
     "motion": "^12.40.0",
     "rdapper": "^0.13.0",
     "react": "^19.2.7",
@@ -48,6 +54,7 @@
     "ssl-checker": "^3.0.1"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.61.1",
     "@tailwindcss/postcss": "^4.3.1",
     "@testing-library/dom": "^10.0.0",
@@ -62,14 +69,15 @@
     "@types/react-dom": "^19.0.0",
     "@typescript-eslint/eslint-plugin": "^8.62.1",
     "@typescript-eslint/parser": "^8.62.1",
-    "@vercel/node": "^5.8.17",
-    "@vitejs/plugin-react": "^6.0.2",
-    "@vitest/coverage-v8": "^4.1.8",
+    "@vitejs/plugin-react": "^6.0.3",
+    "@vitest/coverage-v8": "^4.1.12",
     "autoprefixer": "^10.5.2",
-    "concurrently": "^10.0.3",
+    "concurrently": "^10.0.4",
+    "esbuild": "0.28.2",
     "eslint": "^10.8.0",
-    "eslint-plugin-react-hooks": "^5.2.0",
-    "eslint-plugin-react-refresh": "^0.4.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.14.0",
     "jsdom": "^24.0.0",
     "playwright": "^1.61.1",
     "postcss": "^8.5.6",
@@ -77,6 +85,15 @@
     "tsx": "^4.19.0",
     "typescript": "~5.8.2",
     "vite": "^8.0.0",
-    "vitest": "^4.1.8"
+    "vitest": "^4.1.12",
+    "wrangler": "^4.164.0"
+  },
+  "overrides": {
+    "minimatch@^10": "^11.0.1",
+    "undici@^5": "^6.29.1",
+    "@fastify/busboy": "^3.2.2",
+    "@vercel/nft": "^1.11.7",
+    "ajv@^8": "^8.20.0",
+    "path-to-regexp@^6": "^6.3.0"
   }
 }

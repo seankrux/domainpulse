@@ -106,24 +106,67 @@ Contract:
 - Locked in by `tests/unit/authSession.test.ts` and
   `tests/unit/checkDomainWithSSL.test.ts`.
 
+---
+
+## 8. Rate limiting — bulk checks share one budget; the client must back off
+
+Every `/api/*` endpoint shares ONE per-IP request budget
+(`lib/config.ts → rateLimit`). A single domain check fans out to ~8 calls
+(`/api/check` + ssl/whois/dns/tech-detect/canonical/email-auth/security-headers),
+so a bulk run legitimately makes thousands of calls per window.
+
+Contract:
+- **Client 429 handling is mandatory, not optional.** `services/apiClient.ts →
+  fetchWithRetry` retries `429` honouring `Retry-After` with capped exponential
+  backoff, and never sleeps past the `deadline` in `ServiceConfig`. Every service
+  that calls an API endpoint goes through it. **Never** bare-`fetch` an endpoint
+  and treat the result as truth without handling `429` — a `429` on
+  `/api/check` used to surface an ALIVE domain as Error, and a `429` on an
+  enrichment call silently degraded it to defaults.
+- The probe's `deadline` (`checkDomainWithSSL`) is passed down to enrichment via
+  `ServiceConfig.deadline` so a backoff can't overrun the check budget and
+  re-introduce the slow-check → Error bug (§6).
+- The budget is deliberately generous (`maxRequests`) because it guards against
+  abuse, not normal monitoring. Keep the worker's concurrency modest
+  (`services/monitoring.worker.ts` chunk size + inter-chunk delay).
+- Locked in by `tests/unit/apiClient.test.ts`.
+
+---
+
+## 9. Untrusted rendered HTML must be sanitized
+
+`markdownToHtml` (`lib/content.ts`) is the single choke point for rendered
+markdown → HTML, and it runs `DOMPurify.sanitize` before the result reaches
+`dangerouslySetInnerHTML` (`components/ContentRenderer.tsx`). Markdown often
+comes from someone other than the operator, so raw `<script>`/`onerror=`
+must never become executable. **Do not** render `marked.parse(...)` output
+straight into the DOM. Locked in by `tests/unit/contentSanitize.test.ts`.
+
+---
+
 ## 7. Auth is opt-in — public when no password is configured
 
-**The front end runs login-less (`AuthGuard` is a "skip authentication" stub),
-so it sends NO token. The API must therefore allow unauthenticated requests
-UNLESS a password is configured.**
+**Auth is opt-in.** When no password hash is configured the API allows
+unauthenticated requests and `AuthGuard` skips the login portal (public demo).
+When the hash **is** set, the API requires a Bearer JWT and `AuthGuard` shows
+the lock/login gate until `POST /api/login` succeeds.
 
-- `verifyAuth` (`api/_utils/auth.ts`) returns `true` when `VITE_PASSWORD_HASH`
-  is unset (public/demo mode), and only requires a valid Bearer token when it
-  IS set. This mirrors the dev proxy (`server/proxy.ts`, `verifyToken` calls
-  `next()` when no hash) — prod and dev must agree.
+- Password hash env: prefer server-only `PASSWORD_HASH` (`hash:salt`). Legacy
+  `VITE_PASSWORD_HASH` still works. Avoid `VITE_` so the hash is not eligible
+  for the client bundle.
+- `verifyAuth` (`api/_utils/auth.ts`) returns `true` when no hash is set
+  (public/demo mode), and only requires a valid Bearer token when a hash
+  IS set. This mirrors the dev proxy (`server/proxy.ts`) — prod and dev must agree.
+- `AuthGuard` asks `GET /api/auth-status` (`{ authRequired }`): `false` →
+  render the dashboard; `true` → show `LoginPage` (lock UI) until authenticated.
+  `/api/auth-status` exists on both Vercel (`api/auth-status.ts`) and the proxy.
+  `AuthGuard` **fails open** to public mode if the status probe errors; a
+  protected API still 401s → `auth-invalid` → re-probe → login page.
 - `JWT_SECRET` is required **only when auth is enabled** (`VITE_PASSWORD_HASH`
   set) in production. Don't reinstate an unconditional "deny all / throw in
-  production when unconfigured" — combined with the AuthGuard stub it returned
-  `401` for every domain → ALIVE domains showed Error (the exact bug report).
-- To run locked-down: set `VITE_PASSWORD_HASH` (+ `JWT_SECRET`) AND restore a
-  real `AuthGuard`/login so the front end actually obtains a token. The token
-  must flow through `getSessionToken()` (see §5).
-- Locked in by `tests/unit/auth.test.ts`.
+  production when unconfigured".
+- The session token must flow through `getSessionToken()` (see §5).
+- Locked in by `tests/unit/auth.test.ts` and `tests/unit/AuthGuard.test.tsx`.
 
 ## 6. Timeout guards liveness only — never enrichment
 
@@ -138,6 +181,27 @@ that was the loophole that let slow SSL/WHOIS calls produce false Error.
 
 ---
 
+## 10. Dev/prod route parity is guarded by a test
+
+`tests/unit/routeParity.test.ts` statically checks that the `/api/*` routes the
+frontend services call are served by **both** the dev proxy (`server/proxy.ts`)
+and a Vercel function (`api/*.ts`), that the two route sets are identical, and
+that every outbound endpoint delegates to its single `api/_utils/*` lookup util.
+Adding a frontend call to a new endpoint without adding the proxy + `api/` route
+(or reimplementing a lookup inline) now fails CI. Extend that map when you add an
+endpoint.
+
+---
+
+## Filtering/sorting is a tested pure module
+
+`App.tsx` delegates `displayDomains` to `utils/domainFilters.ts →
+filterAndSortDomains()`. Keep the filtering keys (status, ssl.status, groupId,
+lowercased url) and the zero-indexed sort maps (`??`, never `||`) intact — the
+`??`-vs-`||` zero-index regression is locked in by `tests/unit/domainFilters.test.ts`.
+
+---
+
 ## Known gaps (intentionally not fixed yet — don't "fix" silently)
 
 1. **Light mode is not implemented.** The app is dark-only: the shell uses
@@ -145,6 +209,56 @@ that was the loophole that let slow SSL/WHOIS calls produce false Error.
    `dark:` variants. The header no longer shows a dark-mode toggle (it was a
    no-op). Building real light mode is a large, app-wide effort. **Decision:
    leave as-is for now** unless doing a full scoped theming pass.
+
+2. **Node-side QA alerting is not wired.** `scripts/qa-crawl.ts` exits non-zero
+   on a failing crawl but does not dispatch Slack/Discord/email alerts (its
+   `TODO`), and `qa/delivery/index.ts` has unimplemented delivery verifiers — both
+   are **blocked on credentials** (a Node alert channel / provider keys), not on
+   code. **Decision:** leave the explicit hooks; enable once secrets exist.
+
+---
+
+## Fix log (2026-10-12, round 2) — test guards for parity, filtering, monitoring
+
+- Added `tests/unit/routeParity.test.ts` (§10): the dev proxy and Vercel
+  functions must expose the same `/api/*` routes the frontend calls, and each
+  outbound endpoint must delegate to its shared `api/_utils/*` util. Closes the
+  "no automated route-parity check" gap.
+- Extracted `utils/domainFilters.ts` (pure `filterAndSortDomains`) from
+  `App.tsx → displayDomains`; `tests/unit/domainFilters.test.ts` locks in the
+  zero-indexed `??`-not-`||` ordering contract (§4) across every sort field.
+- `tests/unit/useMonitoring.test.tsx`: covers the empty-batch
+  `isCheckingAll`-stranding guard, token propagation (§5), enrichment-timeout
+  preservation, history trimming and the auth-invalid dispatch.
+- `tests/unit/contentLoader.test.ts`: frontmatter parsing, post date-sorting and
+  graceful degradation of `lib/content.ts`.
+- Accessibility: `App.tsx` now actually calls `useAnnounce().announce()` for
+  add / bulk-import / domain-down (assertive) / domain-up, so the live region
+  (`<Announcer/>`) announces real events instead of being rendered dead. Removed
+  the two misleading `eslint-disable no-unused-vars` comments on the (in fact
+  used) `useAnnounce` import + destructure.
+- Coverage floors raised to 56% statements/lines/functions, 46% branches
+- Full suite 205 tests / 25 files; `tsc` clean; lint error-free; both builds green.
+
+---
+
+## Fix log (2026-10-12) — rate-limit-aware client, XSS sanitize, validation, ids
+
+- **429 handling (new §8):** `services/apiClient.ts → fetchWithRetry` retries
+  `429` with `Retry-After`/backoff bounded by the check `deadline`; wired into
+  `domainService` + the eight enrichment services. Raised the shared budget
+  (`lib/config.ts`) and made the worker's concurrency gentler. A `429` no longer
+  reports an ALIVE domain as Error. Tests: `tests/unit/apiClient.test.ts`.
+- **XSS (new §9):** `markdownToHtml` now runs `DOMPurify.sanitize` before the
+  HTML reaches `dangerouslySetInnerHTML`. Tests: `tests/unit/contentSanitize.test.ts`.
+- **Input validation:** `validateAndNormalizeUrl` parses the host out before
+  applying scheme/`@`/`..`/NUL checks, so a path containing `@` or `..` is no
+  longer false-rejected while host-position injections still are.
+- **Ids:** `utils/id.ts → generateId()` (`crypto.randomUUID`) replaces four
+  copies of the collision-prone, deprecated `Math.random().toString(36).substr(2,9)`.
+- **Tests/CI:** SSRF guard coverage 60%→75% (isBlockedIp boundaries,
+  `probeRedirectChain`); coverage `thresholds` added to `vitest.config.ts`.
+- Tests: `ssrf.test.ts`, `domainService.test.ts` extended.
 
 ---
 
@@ -225,7 +339,7 @@ lives ONCE in `api/_utils/{sslLookup,dnsLookup,whoisLookup,gmbLookup,techLookup,
 Both sides import it. **Never** reimplement a lookup inline in an endpoint or
 the proxy — extend the shared util so prod and dev can't diverge. The proxy
 must serve every `/api/*` route the frontend services call
-(`check, ssl, dns, whois, gmb, tech-detect, canonical, email-auth, security-headers`) or that feature breaks in dev.
+(`check, ssl, dns, whois, gmb, tech-detect, canonical, email-auth, security-headers, auth-status, login`) or that feature breaks in dev.
 
 All outbound-fetching utils (`check`, `tech-detect`, `security-headers`) go through the SSRF guard
 (`validateOutboundUrlResolved` / `safeHeadRequest`). Keep it that way.
@@ -257,3 +371,7 @@ README "Available Commands" table — use those. Non-obvious caveats only:
   (Vitest, jsdom) need no browser. `npm run test:gui` (Playwright) needs a
   browser first: `npx playwright install chromium` (not part of the update
   script). Playwright auto-starts its own servers via `webServer`.
+
+## Cloudflare production transport
+
+Cloudflare Workers serves the marketing site at `/` and the monitoring dashboard at `/app`, plus the same eleven API handlers used by local development. Route parity includes `cf-worker.ts`. Worker HTTP requests keep per-hop DNS/private-address validation and manual redirects, then use native fetch with `global_fetch_strictly_public`; the runtime only reaches the public Internet and cannot bypass origin security. Local Node requests retain pinned DNS transport. Direct peer-certificate inspection runs in a protected, loopback-only Tokyo helper behind the personal account tunnel; it validates and pins public destinations with the same lookup utility. Its bearer secret stays in Worker secrets and the private systemd environment. Auth remains opt-in and public/protected modes keep the existing semantics. The shared 600-request instance budget remains active without Vercel KV.

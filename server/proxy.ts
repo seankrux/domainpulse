@@ -27,7 +27,7 @@ try {
 const app = express();
 const PORT = process.env.PROXY_PORT || 3001;
 
-let AUTH_PASSWORD_HASH = process.env.VITE_PASSWORD_HASH || '';
+let AUTH_PASSWORD_HASH = process.env.PASSWORD_HASH || process.env.VITE_PASSWORD_HASH || '';
 const ALLOW_INITIAL_LOGIN = process.env.VITE_ALLOW_INITIAL_LOGIN === 'true';
 
 // CORS allowlist: the proxy makes outbound requests on the caller's behalf,
@@ -51,7 +51,7 @@ app.use(cors({
 }));
 app.use(express.json());
 
-// Rate limit all /api routes (CodeQL-recognized + dev/prod parity with Vercel fns).
+// Rate limit all /api routes (CodeQL-recognized + dev/prod parity with Worker handlers).
 const apiRateLimiter = rateLimit({
   windowMs: config.rateLimit.windowMs,
   max: config.rateLimit.maxRequests,
@@ -68,6 +68,14 @@ const verifyToken = (req: express.Request, res: express.Response, next: express.
   }
   next();
 };
+
+// Whether this instance is password-protected. Mirrors api/auth-status.ts —
+// the AuthGuard shows the login portal only when this returns true
+// (AGENTS.md §7). Reads the live variable so dev bootstrap (first login sets
+// the password) is reflected immediately.
+app.get('/api/auth-status', (_req, res) => {
+  res.json({ authRequired: Boolean(AUTH_PASSWORD_HASH) });
+});
 
 // Auth Endpoint
 app.post('/api/login', async (req, res) => {
