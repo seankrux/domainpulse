@@ -60,4 +60,41 @@ describe('uptimeStats', () => {
     expect(summary.totalChecks).toBe(5);
     expect(summary.monitoringDuration).toBeTruthy();
   });
+
+  const hour = 60 * 60 * 1000;
+  const lastCheck = makeRecord(DomainStatus.Alive, -hour, now);
+
+  it.each([
+    ['24h', 23],
+    ['7d', 6 * 24 + 23],
+    ['30d', 29 * 24 + 23],
+  ] as const)('bounds an uninterrupted streak to the %s window', (window, expectedHours) => {
+    const summary = computeUptimeSummary([history[0]!, lastCheck], addedAt, window, now);
+
+    expect(summary.currentStreakStatus).toBe('up');
+    expect(summary.currentStreakMs).toBe(expectedHours * hour);
+    expect(summary.totalChecks).toBe(1);
+  });
+
+  it('starts at the addition date if a domain is newer than the selected window', () => {
+    const recentAddedAt = new Date(now.getTime() - 4 * hour);
+    const check = makeRecord(DomainStatus.Down, -hour, now);
+    const summary = computeUptimeSummary([check], recentAddedAt, '24h', now);
+
+    expect(summary.currentStreakStatus).toBe('down');
+    expect(summary.currentStreakMs).toBe(3 * hour);
+  });
+
+  it('keeps the prior check as the boundary after a status change inside the window', () => {
+    const checks = [makeRecord(DomainStatus.Down, -3 * hour, now), lastCheck];
+    const summary = computeUptimeSummary(checks, addedAt, '24h', now);
+
+    expect(summary.currentStreakMs).toBe(2 * hour);
+  });
+
+  it.each(['since_added', 'all'] as const)('keeps the full streak for %s', (window) => {
+    const summary = computeUptimeSummary([lastCheck], addedAt, window, now);
+
+    expect(summary.currentStreakMs).toBe(lastCheck.timestamp.getTime() - addedAt.getTime());
+  });
 });
