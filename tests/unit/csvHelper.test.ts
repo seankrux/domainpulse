@@ -84,6 +84,21 @@ google.com`;
       expect(result[0]?.url).toBe('google.com');
     });
 
+    it.each([['LF', '\n'], ['CRLF', '\r\n']])(
+      'should keep quoted multiline fields inside one %s record',
+      (_name, newline) => {
+        const csvContent = [
+          'URL,Notes',
+          'first.example,"See ""the runbook"", section 3.',
+          'reference.example',
+          'End of note."',
+          'second.example,"healthy"',
+        ].join(newline);
+
+        expect(parseCSV(csvContent).map(({ url }) => url)).toEqual(['first.example', 'second.example']);
+      },
+    );
+
     it('should return empty array for empty content', () => {
       expect(parseCSV('')).toEqual([]);
       expect(parseCSV('   ')).toEqual([]);
