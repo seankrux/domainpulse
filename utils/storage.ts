@@ -94,6 +94,8 @@ const toStored = (domain: Domain): StoredDomain => ({
 
 const fromStored = (stored: StoredDomain): Domain => ({
   ...stored,
+  // A restored domain cannot have a request in flight.
+  status: stored.status === DomainStatus.Checking ? DomainStatus.Unknown : stored.status,
   lastChecked: stored.lastChecked ? new Date(stored.lastChecked) : undefined,
   addedAt: new Date(stored.addedAt),
   history: stored.history.map(h => ({
