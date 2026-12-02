@@ -78,6 +78,8 @@ Status colours live in `theme/statusColors.ts` (`STATUS_COLORS`) and are the
 
 - Filter matching keys off `status`, `ssl.status`, `groupId`, and a lowercased
   URL substring search. This is correct — don't "simplify" it.
+- A saved group filter applies only while its group exists. Removing the active
+  group resets the group filter to `ALL` and persists that selection.
 - **Sort comparators must use `??`, not `||`, for order lookups.** The order
   maps start at `0` (e.g. `Valid: 0`, `active: 0`); `0 || fallback` wrongly
   yields the fallback. Use `sslOrder[x] ?? 4` and `expiryOrder[x] ?? 3`.
