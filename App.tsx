@@ -53,7 +53,10 @@ const App: React.FC = () => {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [statusFilter, setStatusFilter] = useState<DomainStatus | 'ALL'>(() => (localStorage.getItem('domainpulse_status_filter') as DomainStatus | 'ALL' | null) || 'ALL');
   const [sslFilter, setSslFilter] = useState<SSLStatus | 'ALL'>(() => (localStorage.getItem('domainpulse_ssl_filter') as SSLStatus | 'ALL' | null) || 'ALL');
-  const [groupFilter, setGroupFilter] = useState<string | 'ALL'>(() => localStorage.getItem('domainpulse_group_filter') || 'ALL');
+  const [groupFilter, setGroupFilter] = useState(() => {
+    const savedGroup = localStorage.getItem('domainpulse_group_filter');
+    return savedGroup && groups.some(group => group.id === savedGroup) ? savedGroup : 'ALL';
+  });
   const [viewingHistoryId, setViewingHistoryId] = useState<string | null>(null);
   const [showGroupManager, setShowGroupManager] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -724,7 +727,12 @@ const App: React.FC = () => {
           groups={groups}
           onAddGroup={(group) => { addGroup(group); setGroups([...groups, group]); }}
           onUpdateGroup={(id, updates) => { updateGroup(id, updates); setGroups(groups.map(g => g.id === id ? { ...g, ...updates } : g)); }}
-          onRemoveGroup={(id) => { removeGroup(id); setGroups(groups.filter(g => g.id !== id)); setDomains(domains.map(d => d.groupId === id ? { ...d, groupId: undefined } : d)); }}
+          onRemoveGroup={(id) => {
+            removeGroup(id);
+            setGroups(previous => previous.filter(group => group.id !== id));
+            setDomains(previous => previous.map(domain => domain.groupId === id ? { ...domain, groupId: undefined } : domain));
+            setGroupFilter(previous => previous === id ? 'ALL' : previous);
+          }}
           onClose={() => setShowGroupManager(false)}
         />
       )}
