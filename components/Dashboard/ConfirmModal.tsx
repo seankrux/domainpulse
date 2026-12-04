@@ -25,6 +25,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 }) => {
   const modalContentRef = useFocusTrap({
     enabled: isOpen,
+    initialFocus: '[data-confirm-cancel]',
     onEscape: onClose
   });
 
@@ -112,6 +113,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           {/* Actions */}
           <div className="flex gap-3">
             <button
+              data-confirm-cancel
               onClick={onClose}
               className="flex-1 px-6 py-2.5 bg-zinc-900 border border-zinc-800 text-zinc-300 font-bold rounded-xl hover:bg-zinc-800 transition-all text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400"
             >
