@@ -56,6 +56,7 @@ const App: React.FC = () => {
   const [groupFilter, setGroupFilter] = useState<string | 'ALL'>(() => localStorage.getItem('domainpulse_group_filter') || 'ALL');
   const [viewingHistoryId, setViewingHistoryId] = useState<string | null>(null);
   const [showGroupManager, setShowGroupManager] = useState(false);
+  const closeGroupManager = useCallback(() => setShowGroupManager(false), []);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   // Previous per-domain statuses for down/up notification transitions. Held in
   // a ref, not state: the notifications effect writes it every run, and if it
@@ -725,7 +726,7 @@ const App: React.FC = () => {
           onAddGroup={(group) => { addGroup(group); setGroups([...groups, group]); }}
           onUpdateGroup={(id, updates) => { updateGroup(id, updates); setGroups(groups.map(g => g.id === id ? { ...g, ...updates } : g)); }}
           onRemoveGroup={(id) => { removeGroup(id); setGroups(groups.filter(g => g.id !== id)); setDomains(domains.map(d => d.groupId === id ? { ...d, groupId: undefined } : d)); }}
-          onClose={() => setShowGroupManager(false)}
+          onClose={closeGroupManager}
         />
       )}
 
