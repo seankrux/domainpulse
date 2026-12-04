@@ -16,6 +16,43 @@ describe('ConfirmModal', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
+  it('focuses Cancel on open and restores focus after closing', () => {
+    const onClose = vi.fn();
+    const onConfirm = vi.fn();
+    const props = { ...defaultProps, onClose, onConfirm };
+    const nextOnClose = vi.fn();
+    const page = (isOpen: boolean, close = onClose) => (
+      <>
+        <button>Open confirmation</button>
+        <ConfirmModal {...props} isOpen={isOpen} onClose={close} />
+      </>
+    );
+    const { rerender } = render(page(false));
+    const trigger = screen.getByRole('button', { name: 'Open confirmation' });
+    trigger.focus();
+
+    rerender(page(true));
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+
+    const confirm = screen.getByRole('button', { name: 'Confirm' });
+    const close = screen.getByRole('button', { name: 'Close confirmation dialog' });
+    confirm.focus();
+
+    rerender(page(true, nextOnClose));
+    expect(confirm).toHaveFocus();
+    fireEvent.keyDown(confirm, { key: 'Tab' });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+    expect(confirm).toHaveFocus();
+
+    fireEvent.keyDown(confirm, { key: 'Escape' });
+    expect(nextOnClose).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onConfirm).not.toHaveBeenCalled();
+    rerender(page(false));
+    expect(trigger).toHaveFocus();
+  });
+
   it('should render title and message', () => {
     render(<ConfirmModal {...defaultProps} />);
     expect(screen.getByText('Test Title')).toBeInTheDocument();
