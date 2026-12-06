@@ -46,6 +46,11 @@ const EXPIRY_ORDER: Record<string, number> = {
   unknown: 3,
 };
 
+function lastCheckTime(lastChecked?: Date): number {
+  const time = lastChecked?.getTime();
+  return time !== undefined && Number.isFinite(time) ? time : 0;
+}
+
 function compareDomains(a: Domain, b: Domain, field: SortField): number {
   switch (field) {
     case 'url':
@@ -55,7 +60,7 @@ function compareDomains(a: Domain, b: Domain, field: SortField): number {
     case 'latency':
       return (a.latency ?? 0) - (b.latency ?? 0);
     case 'lastChecked':
-      return (a.lastChecked?.getTime() ?? 0) - (b.lastChecked?.getTime() ?? 0);
+      return lastCheckTime(a.lastChecked) - lastCheckTime(b.lastChecked);
     case 'ssl':
       return (SSL_ORDER[a.ssl?.status ?? SSLStatus.Unknown] ?? 4) - (SSL_ORDER[b.ssl?.status ?? SSLStatus.Unknown] ?? 4);
     case 'expiry':
