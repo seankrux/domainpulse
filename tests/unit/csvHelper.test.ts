@@ -91,6 +91,22 @@ google.com`;
   });
 
   describe('exportToCSV', () => {
+    it('releases the blob URL after starting the download', () => {
+      vi.useFakeTimers();
+      const revoke = vi.fn();
+      const originalRevoke = URL.revokeObjectURL;
+      URL.revokeObjectURL = revoke;
+      try {
+        exportToCSV(mockDomains);
+        expect(revoke).not.toHaveBeenCalled();
+        vi.runOnlyPendingTimers();
+        expect(revoke, 'A completed CSV export must release its blob URL').toHaveBeenCalledWith('mock-url');
+      } finally {
+        URL.revokeObjectURL = originalRevoke;
+        vi.useRealTimers();
+      }
+    });
+
     it('should call document methods for download', () => {
       exportToCSV(mockDomains);
       expect(global.URL.createObjectURL).toHaveBeenCalled();
