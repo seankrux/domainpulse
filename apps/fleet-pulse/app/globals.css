@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --bg: #09090b;
+  --panel: #111113;
+  --border: #27272a;
+  --muted: #a1a1aa;
+  --accent: #22c55e;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+}
+
+body {
+  @apply bg-[var(--bg)] text-zinc-100 antialiased;
+  font-feature-settings: "rlig" 1, "calt" 1;
+}
+
+a {
+  @apply text-emerald-400 hover:text-emerald-300;
+}
