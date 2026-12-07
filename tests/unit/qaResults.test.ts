@@ -36,8 +36,10 @@ describe('loadQaResults', () => {
       tags: [],
     };
     const [merged] = mergeQaResults([domain], results);
-    expect(merged.formCheck).toEqual({ status: FormCheckStatus.Pass, lastRun: new Date(generatedAt), results: [] });
-    expect(merged.callCheck).toEqual({ status: CallCheckStatus.Unknown, lastRun: new Date(generatedAt), results: [] });
+    expect(merged).toEqual(expect.objectContaining({
+      formCheck: { status: FormCheckStatus.Pass, lastRun: new Date(generatedAt), results: [] },
+      callCheck: { status: CallCheckStatus.Unknown, lastRun: new Date(generatedAt), results: [] },
+    }));
     expect(results.get('second.test')?.formCheck?.status).toBe(FormCheckStatus.Unknown);
   });
 });
