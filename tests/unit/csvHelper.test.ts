@@ -63,6 +63,12 @@ github.com,ALIVE,120`;
       expect(result[0]?.url).toBe('google.com');
     });
 
+    it('should treat quoted multiline notes as part of the same record', () => {
+      const csvContent = 'url,notes\r\n"example.com","Includes ""quoted"" text\r\nsample.org\r\nnext line"\r\nexample.net,other';
+      const result = parseCSV(csvContent);
+      expect(result.map(domain => domain.url)).toEqual(['example.com', 'example.net']);
+    });
+
     it('should skip empty lines', () => {
       const csvContent = `url,status,latency
 

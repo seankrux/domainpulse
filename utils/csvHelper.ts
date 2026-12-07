@@ -36,8 +36,28 @@ const parseCSVLine = (line: string): string[] => {
   return result;
 };
 
+const csvRecords = (content: string): string[] => {
+  const records: string[] = [];
+  let start = 0;
+  let inQuotes = false;
+
+  for (let index = 0; index < content.length; index++) {
+    const char = content[index];
+    if (char === '"') {
+      if (inQuotes && content[index + 1] === '"') index++;
+      else inQuotes = !inQuotes;
+    } else if (char === '\n' && !inQuotes) {
+      records.push(content.slice(start, index));
+      start = index + 1;
+    }
+  }
+
+  records.push(content.slice(start));
+  return records.filter(record => record.trim());
+};
+
 export const parseCSV = (content: string): Partial<Domain>[] => {
-  const lines = content.split(/\r?\n/).filter(line => line.trim());
+  const lines = csvRecords(content);
   const domains: Partial<Domain>[] = [];
 
   for (let i = 0; i < lines.length; i++) {
