@@ -64,6 +64,9 @@ export const parseCSV = (content: string): Partial<Domain>[] => {
   return domains;
 };
 
+const csvDate = (date?: Date): string =>
+  date && Number.isFinite(date.getTime()) ? date.toISOString() : '';
+
 export const exportToCSV = (domains: Domain[]) => {
   const headers = ['URL', 'Status', 'Status Code', 'Latency (ms)', 'Last Checked', 'Added At'];
   const rows = domains.map(d => [
@@ -71,8 +74,8 @@ export const exportToCSV = (domains: Domain[]) => {
     d.status,
     d.statusCode || '',
     d.latency || 0,
-    d.lastChecked ? d.lastChecked.toISOString() : '',
-    d.addedAt.toISOString()
+    csvDate(d.lastChecked),
+    csvDate(d.addedAt)
   ]);
 
   const csvContent = [
