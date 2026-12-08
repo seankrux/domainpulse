@@ -127,6 +127,11 @@ export interface UptimeSummary {
   currentStreakStatus: 'up' | 'down' | 'unknown';
 }
 
+function streakStatus(status: DomainStatus): UptimeSummary['currentStreakStatus'] {
+  if (status === DomainStatus.Alive) return 'up';
+  return status === DomainStatus.Down || status === DomainStatus.Error ? 'down' : 'unknown';
+}
+
 export function computeUptimeSummary(
   history: StatusRecord[],
   addedAt: Date,
@@ -142,17 +147,13 @@ export function computeUptimeSummary(
 
   if (filtered.length > 0) {
     const last = filtered[filtered.length - 1]!;
-    const isUp = last.status === DomainStatus.Alive;
-    currentStreakStatus = isUp ? 'up' : 'down';
+    currentStreakStatus = streakStatus(last.status);
 
-    for (let i = filtered.length - 1; i >= 0; i--) {
+    for (let i = filtered.length - 1; i >= 0 && currentStreakStatus !== 'unknown'; i--) {
       const record = filtered[i]!;
-      if ((isUp && record.status === DomainStatus.Alive) || (!isUp && record.status !== DomainStatus.Alive)) {
-        const prevTs = i > 0 ? filtered[i - 1]!.timestamp.getTime() : addedAt.getTime();
-        currentStreakMs += record.timestamp.getTime() - prevTs;
-      } else {
-        break;
-      }
+      if (streakStatus(record.status) !== currentStreakStatus) break;
+      const prevTs = i > 0 ? filtered[i - 1]!.timestamp.getTime() : addedAt.getTime();
+      currentStreakMs += record.timestamp.getTime() - prevTs;
     }
     currentStreakMs = Math.max(currentStreakMs, 0);
   }
