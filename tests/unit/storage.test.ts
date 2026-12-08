@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { DomainStatus } from '../../types';
 import { loadDomains, saveDomains, loadSettings, saveSettings } from '../../utils/storage';
 
 describe('storage', () => {
@@ -128,6 +129,41 @@ describe('storage', () => {
       expect(loadFailed).toBe(true);
       expect(domains).toEqual([]);
       expect(window.localStorage.setItem).not.toHaveBeenCalled();
+    });
+
+    it('restores an interrupted check as unknown and keeps its previous history', () => {
+      const lastChecked = '2024-01-02T00:00:00.000Z';
+      vi.mocked(window.localStorage.getItem).mockReturnValue(JSON.stringify([{
+        ...mockDomains[0],
+        url: 'pending.example.test',
+        status: DomainStatus.Checking,
+        lastChecked,
+        history: [{
+          timestamp: lastChecked,
+          status: DomainStatus.Alive,
+          statusCode: 200,
+          latency: 45
+        }]
+      }]));
+
+      const { domains, loadFailed } = loadDomains();
+
+      expect(loadFailed).toBe(false);
+      expect(domains).toMatchObject([{
+        status: DomainStatus.Unknown,
+        lastChecked: new Date(lastChecked),
+        history: [{ timestamp: new Date(lastChecked), status: DomainStatus.Alive }]
+      }]);
+      expect(window.localStorage.setItem).not.toHaveBeenCalled();
+    });
+
+    it('preserves saved statuses without an in-flight check', () => {
+      const statuses = [DomainStatus.Alive, DomainStatus.Down, DomainStatus.Error, DomainStatus.Unknown];
+      vi.mocked(window.localStorage.getItem).mockReturnValue(JSON.stringify(
+        statuses.map((status, id) => ({ ...mockDomains[0], id: String(id), status }))
+      ));
+
+      expect(loadDomains().domains.map(domain => domain.status)).toEqual(statuses);
     });
   });
 
