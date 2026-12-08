@@ -99,8 +99,10 @@ google.com`;
         { ...mockDomains[1]!, lastChecked: new Date('2024-02-01'), addedAt: invalidDate },
       ]);
       const blob = vi.mocked(global.URL.createObjectURL).mock.calls[0]?.[0];
-      expect(blob).toBeInstanceOf(Blob);
-      const rows = (await blob!.text()).split('\n');
+      if (!(blob instanceof Blob)) {
+        throw new Error('CSV export did not create a Blob');
+      }
+      const rows = (await blob.text()).split('\n');
       expect(rows[1]).toBe('google.com,ALIVE,200,45,,2024-01-01T00:00:00.000Z');
       expect(rows[2]).toBe('github.com,ALIVE,200,120,2024-02-01T00:00:00.000Z,');
     });
