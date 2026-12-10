@@ -16,6 +16,11 @@ interface DomainDetailModalProps {
 
 export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({ domain, onClose, onSetGmbPlaceId, onCheckGmb }) => {
   const [placeIdInput, setPlaceIdInput] = useState(domain.gmbPlaceId ?? '');
+  let lastCheckLabel = 'Never';
+  if (domain.lastChecked) {
+    const date = new Date(domain.lastChecked);
+    lastCheckLabel = Number.isFinite(date.getTime()) ? date.toLocaleTimeString() : 'Unknown';
+  }
   // Trap focus within modal
   const modalContentRef = useFocusTrap({
     enabled: true,
@@ -116,7 +121,7 @@ export const DomainDetailModal: React.FC<DomainDetailModalProps> = ({ domain, on
                 <span className="text-[10px] font-bold uppercase tracking-wider">Last Check</span>
               </div>
               <p className="text-sm font-bold text-white">
-                {domain.lastChecked ? new Date(domain.lastChecked).toLocaleTimeString() : 'Never'}
+                {lastCheckLabel}
               </p>
             </div>
             <div className="bg-zinc-800/50 p-4 rounded-xl border border-zinc-800">
