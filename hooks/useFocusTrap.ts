@@ -17,14 +17,19 @@ export function useFocusTrap({
 }: UseFocusTrapOptions = {}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<Element | null>(null);
+  const onEscapeRef = useRef(onEscape);
+
+  useEffect(() => {
+    onEscapeRef.current = onEscape;
+  }, [onEscape]);
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (!enabled || !containerRef.current) return;
 
     // Handle Escape key
-    if (e.key === 'Escape' && onEscape) {
+    if (e.key === 'Escape' && onEscapeRef.current) {
       e.preventDefault();
-      onEscape();
+      onEscapeRef.current();
       return;
     }
 
@@ -53,7 +58,7 @@ export function useFocusTrap({
         }
       }
     }
-  }, [enabled, onEscape]);
+  }, [enabled]);
 
   useEffect(() => {
     if (!enabled) return;
