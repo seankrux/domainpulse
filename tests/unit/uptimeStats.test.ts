@@ -54,6 +54,34 @@ describe('uptimeStats', () => {
     expect(incidents[0]!.status).toBe(DomainStatus.Down);
   });
 
+  it('ends a recovered incident at the first successful check', () => {
+    const down = makeRecord(DomainStatus.Down, 5 * 60_000, addedAt);
+    const recovered = makeRecord(DomainStatus.Alive, 20 * 60_000, addedAt);
+    const records = [history[0]!, down, recovered];
+    const incidents = computeIncidents(records, now);
+
+    expect(incidents).toEqual([{
+      start: down.timestamp,
+      end: recovered.timestamp,
+      durationMs: 15 * 60_000,
+      status: DomainStatus.Down,
+    }]);
+    expect(computeUptimeSummary(records, addedAt, 'since_added', now).longestIncidentMs).toBe(15 * 60_000);
+  });
+
+  it('extends an ongoing incident to the supplied clock', () => {
+    const down = makeRecord(DomainStatus.Down, 5 * 60_000, addedAt);
+    const currentTime = new Date(addedAt.getTime() + 20 * 60_000);
+    const incidents = computeIncidents([history[0]!, down], currentTime);
+
+    expect(incidents).toEqual([{
+      start: down.timestamp,
+      end: currentTime,
+      durationMs: 15 * 60_000,
+      status: DomainStatus.Down,
+    }]);
+  });
+
   it('computes uptime summary', () => {
     const summary = computeUptimeSummary(history, addedAt, 'since_added', now);
     expect(summary.uptimePercent).toBe(60);
