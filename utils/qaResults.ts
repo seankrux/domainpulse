@@ -42,7 +42,9 @@ export const loadQaResults = async (): Promise<Map<string, { formCheck: Domain['
     const data = (await res.json()) as QaResultsFile;
     const lastRun = data.generatedAt ? new Date(data.generatedAt) : undefined;
     for (const report of data.reports ?? []) {
-      map.set(normalizeKey(report.url), {
+      const key = typeof report?.url === 'string' ? normalizeKey(report.url) : '';
+      if (!key) continue;
+      map.set(key, {
         formCheck: { status: asFormStatus(report.formStatus), lastRun, results: report.forms ?? [] },
         callCheck: { status: asCallStatus(report.callStatus), lastRun, results: report.calls ?? [] },
       });
