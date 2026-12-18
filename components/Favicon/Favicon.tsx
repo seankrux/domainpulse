@@ -1,6 +1,10 @@
 import { useState } from "react";
 
 export const Favicon = ({ url }: { url: string }) => {
+  return <FaviconImage key={url} url={url} />;
+};
+
+const FaviconImage = ({ url }: { url: string }) => {
   const [status, setStatus] = useState<"loading" | "error" | "success">("loading");
   const faviconUrl = `https://www.google.com/s2/favicons?domain=${url}&sz=128`;
 
