@@ -73,3 +73,16 @@ describe('filterAndSortDomains', () => {
     expect(filterAndSortDomains([recent, old, never], DEFAULT_DOMAIN_FILTER, 'lastChecked', 'asc').map(d => d.id)).toEqual(['never', 'old', 'recent']);
   });
 });
+
+it('sorts invalid last-check dates like an absent timestamp', () => {
+  const domains = [
+    mkDomain({ id: 'later', url: 'later.example.test', lastChecked: new Date('2026-02-01T00:00:00Z') }),
+    mkDomain({ id: 'invalid', url: 'invalid.example.test', lastChecked: new Date('invalid') }),
+    mkDomain({ id: 'earlier', url: 'earlier.example.test', lastChecked: new Date('2026-01-01T00:00:00Z') }),
+  ];
+
+  const asc = filterAndSortDomains(domains, DEFAULT_DOMAIN_FILTER, 'lastChecked', 'asc');
+  const desc = filterAndSortDomains(domains, DEFAULT_DOMAIN_FILTER, 'lastChecked', 'desc');
+  expect(asc.map(domain => domain.id)).toEqual(['invalid', 'earlier', 'later']);
+  expect(desc.map(domain => domain.id)).toEqual(['later', 'earlier', 'invalid']);
+});
