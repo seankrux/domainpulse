@@ -59,6 +59,9 @@ export function computeIncidents(history: StatusRecord[], now: Date = new Date()
         current.end = record.timestamp;
       }
     } else if (current) {
+      if (record.status === DomainStatus.Alive) {
+        current.end = record.timestamp;
+      }
       current.durationMs = Math.max(current.end.getTime() - current.start.getTime(), 60_000);
       incidents.push(current);
       current = null;
