@@ -1,8 +1,0 @@
-node_modules/
-dist/
-dist-site/
-venv/
-.automation/
-.automation-clipboard/
-playwright-report/
-test-results/
