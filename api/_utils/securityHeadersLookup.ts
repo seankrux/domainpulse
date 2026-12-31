@@ -4,7 +4,7 @@
  */
 import http from 'node:http';
 import https from 'node:https';
-import { validateOutboundUrlResolved } from './ssrfGuard.js';
+import { pinnedLookup, validateOutboundUrlResolved } from './ssrfGuard.js';
 import { isWorkerRuntime, workerRequest } from './workerTransport.js';
 import type { LetterGrade, SecurityHeaderEntry, SecurityHeadersInfo } from '../../types.js';
 
@@ -45,7 +45,6 @@ function pinnedRequest(
   const isHttps = parsed.protocol === 'https:';
   const transport = isHttps ? https : http;
   const port = parsed.port ? parseInt(parsed.port, 10) : (isHttps ? 443 : 80);
-  const family = pinnedIp.includes(':') ? 6 : 4;
 
   return new Promise((resolve, reject) => {
     const req = transport.request({
@@ -60,7 +59,7 @@ function pinnedRequest(
       },
       servername: parsed.hostname,
       timeout: 10000,
-      lookup: (_hostname, _options, callback) => callback(null, pinnedIp, family),
+      lookup: pinnedLookup(pinnedIp),
       agent: isHttps ? new https.Agent({ rejectUnauthorized: false }) : undefined,
     }, (res) => {
       // We only need headers — discard any body.

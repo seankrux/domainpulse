@@ -8,7 +8,7 @@
  */
 import http from 'node:http';
 import https from 'node:https';
-import { validateOutboundUrlResolved } from './ssrfGuard.js';
+import { pinnedLookup, validateOutboundUrlResolved } from './ssrfGuard.js';
 import { isWorkerRuntime, workerRequest } from './workerTransport.js';
 import { parseTechFromHTML } from '../../services/techDetectionService.js';
 
@@ -26,7 +26,6 @@ function pinnedGet(
   const isHttps = parsed.protocol === 'https:';
   const transport = isHttps ? https : http;
   const port = parsed.port ? parseInt(parsed.port, 10) : (isHttps ? 443 : 80);
-  const family = pinnedIp.includes(':') ? 6 : 4;
 
   return new Promise((resolve, reject) => {
     const req = transport.get({
@@ -36,7 +35,7 @@ function pinnedGet(
       headers: { Host: parsed.host, 'User-Agent': 'DomainPulse/1.0 (Domain Monitor)' },
       servername: parsed.hostname,
       timeout: 10000,
-      lookup: (_hostname, _options, callback) => callback(null, pinnedIp, family),
+      lookup: pinnedLookup(pinnedIp),
     }, (res) => {
       const status = res.statusCode ?? 0;
       if (status >= 300 && status < 400) {
