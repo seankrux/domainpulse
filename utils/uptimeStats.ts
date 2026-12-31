@@ -8,6 +8,12 @@ const WINDOW_MS: Record<Exclude<TimeWindow, 'since_added' | 'all'>, number> = {
   '30d': 30 * 24 * 60 * 60 * 1000,
 };
 
+function historyCutoff(window: TimeWindow, addedAt: Date, now: Date): number {
+  return window === 'since_added' || window === 'all'
+    ? addedAt.getTime()
+    : now.getTime() - WINDOW_MS[window];
+}
+
 export function filterHistoryByWindow(
   history: StatusRecord[],
   addedAt: Date,
@@ -18,11 +24,7 @@ export function filterHistoryByWindow(
 
   if (window === 'all') return history;
 
-  const cutoff =
-    window === 'since_added'
-      ? addedAt.getTime()
-      : now.getTime() - WINDOW_MS[window];
-
+  const cutoff = historyCutoff(window, addedAt, now);
   return history.filter((r) => r.timestamp.getTime() >= cutoff);
 }
 
@@ -148,11 +150,12 @@ export function computeUptimeSummary(
   if (filtered.length > 0) {
     const last = filtered[filtered.length - 1]!;
     currentStreakStatus = streakStatus(last.status);
+    const earliestStreakStart = Math.max(addedAt.getTime(), historyCutoff(window, addedAt, now));
 
     for (let i = filtered.length - 1; i >= 0 && currentStreakStatus !== 'unknown'; i--) {
       const record = filtered[i]!;
       if (streakStatus(record.status) !== currentStreakStatus) break;
-      const prevTs = i > 0 ? filtered[i - 1]!.timestamp.getTime() : addedAt.getTime();
+      const prevTs = i > 0 ? filtered[i - 1]!.timestamp.getTime() : earliestStreakStart;
       currentStreakMs += record.timestamp.getTime() - prevTs;
     }
     currentStreakMs = Math.max(currentStreakMs, 0);
