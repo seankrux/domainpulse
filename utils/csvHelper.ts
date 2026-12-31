@@ -2,18 +2,18 @@ import { Domain, DomainStatus } from '../types';
 import { validateAndNormalizeUrl } from '../services/domainService';
 
 /**
- * Parses a CSV line handling quoted fields that may contain commas.
+ * Read complete CSV records, including quoted fields with commas or newlines.
  */
-const parseCSVLine = (line: string): string[] => {
-  const result: string[] = [];
+function* parseCSVRows(content: string): Generator<string[]> {
+  let fields: string[] = [];
   let current = '';
   let inQuotes = false;
 
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
+  for (let i = 0; i < content.length; i++) {
+    const char = content[i]!;
 
-    if (char === '"') {
-      if (inQuotes && line[i + 1] === '"') {
+    if (char === '"' && (inQuotes || !current.trim())) {
+      if (inQuotes && content[i + 1] === '"') {
         // Escaped quote
         current += '"';
         i++;
@@ -21,35 +21,31 @@ const parseCSVLine = (line: string): string[] => {
         // Toggle quote state
         inQuotes = !inQuotes;
       }
-    } else if (char === ',' && !inQuotes) {
-      // Field separator
-      result.push(current.trim().replace(/^"|"$/g, ''));
+    } else if (!inQuotes && (char === ',' || char === '\n')) {
+      fields.push(current.trim());
       current = '';
+      if (char === '\n') {
+        yield fields;
+        fields = [];
+      }
     } else {
       current += char;
     }
   }
 
-  // Add the last field
-  result.push(current.trim().replace(/^"|"$/g, ''));
-
-  return result;
-};
+  fields.push(current.trim());
+  yield fields;
+}
 
 export const parseCSV = (content: string): Partial<Domain>[] => {
-  const lines = content.split(/\r?\n/).filter(line => line.trim());
   const domains: Partial<Domain>[] = [];
+  let firstValue = true;
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] || '';
-    const parts = parseCSVLine(line);
-    const rawUrl = (parts[0] ?? '') as string;
-
-    // Skip empty or header rows
+  for (const [rawUrl = ''] of parseCSVRows(content)) {
     if (!rawUrl) continue;
-    if (i === 0 && (rawUrl.toLowerCase() === 'domain' || rawUrl.toLowerCase() === 'url')) {
-      continue;
-    }
+    const isHeader = firstValue && /^(domain|url)$/i.test(rawUrl);
+    firstValue = false;
+    if (isHeader) continue;
 
     const validation = validateAndNormalizeUrl(rawUrl);
     if (validation.valid && validation.url) {
