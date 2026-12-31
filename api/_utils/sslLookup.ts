@@ -7,13 +7,14 @@
  * `tls.connect({ host })` without our pinned `lookup`, which reopens
  * DNS-rebinding TOCTOU.
  *
- * rejectUnauthorized is false so we still retrieve invalid/expired certs;
- * validity is judged from the cert dates, not the TLS handshake.
+ * rejectUnauthorized is false so we still retrieve invalid/expired certs.
+ * A certificate is valid when its dates are current and Node trusts it for this
+ * host; both paths below apply the same rule, so a retry cannot flip the result.
  */
 import * as https from 'https';
 import * as tls from 'tls';
 import sslChecker from 'ssl-checker';
-import { validateOutboundUrlResolved } from './ssrfGuard.js';
+import { pinnedLookup, validateOutboundUrlResolved } from './ssrfGuard.js';
 import { isWorkerRuntime } from './workerTransport.js';
 
 export interface SSLResult {
@@ -40,15 +41,12 @@ export function normalizeSslHost(domain: string): string {
  * Grade probes are omitted (they re-resolve DNS).
  */
 async function viaSslChecker(host: string, pinnedIp: string): Promise<SSLResult | null> {
-  const family = pinnedIp.includes(':') ? 6 : 4;
   try {
     const result = await sslChecker(host, {
       timeout: 10000,
       validateSubjectAltName: true,
       servername: host,
-      lookup: (_hostname: string, _options: unknown, callback: (err: Error | null, address: string, family: number) => void) => {
-        callback(null, pinnedIp, family);
-      },
+      lookup: pinnedLookup(pinnedIp),
     });
 
     const validTo = new Date(result.validTo);
@@ -78,8 +76,6 @@ async function viaSslChecker(host: string, pinnedIp: string): Promise<SSLResult 
 }
 
 function viaDirectTls(host: string, pinnedIp: string): Promise<SSLResult> {
-  const family = pinnedIp.includes(':') ? 6 : 4;
-
   return new Promise((resolve) => {
     const options = {
       hostname: pinnedIp,
@@ -88,9 +84,7 @@ function viaDirectTls(host: string, pinnedIp: string): Promise<SSLResult> {
       method: 'HEAD',
       timeout: 10000,
       servername: host,
-      lookup: (_hostname: string, _options: unknown, callback: (err: Error | null, address: string, family: number) => void) => {
-        callback(null, pinnedIp, family);
-      },
+      lookup: pinnedLookup(pinnedIp),
       agent: new https.Agent({ rejectUnauthorized: false }),
     };
 
@@ -114,9 +108,10 @@ function viaDirectTls(host: string, pinnedIp: string): Promise<SSLResult> {
       const daysUntilExpiry = Math.ceil((validTo.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
       const issuer = cert.issuer?.CN || cert.issuer?.O || 'Unknown';
       const cipher = socket.getCipher();
+      const trustError = socket.authorizationError;
 
       resolve({
-        valid: daysUntilExpiry > 0,
+        valid: !trustError && daysUntilExpiry > 0,
         issuer,
         validFrom: validFrom.toISOString(),
         validTo: validTo.toISOString(),
@@ -124,6 +119,7 @@ function viaDirectTls(host: string, pinnedIp: string): Promise<SSLResult> {
         protocol: socket.getProtocol() || undefined,
         cipher: cipher?.name,
         fingerprint256: cert.fingerprint256,
+        error: trustError ? String(trustError) : undefined,
       });
     });
 

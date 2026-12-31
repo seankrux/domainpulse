@@ -18,7 +18,7 @@
 import { promises as dns } from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
-import { isIP } from 'node:net';
+import { isIP, type LookupFunction } from 'node:net';
 import { isWorkerRuntime, workerRequest } from './workerTransport.js';
 
 const BLOCKED_HOSTNAMES = new Set(['localhost', 'metadata.google.internal', 'metadata']);
@@ -198,6 +198,19 @@ export async function validateOutboundUrlResolved(raw: string): Promise<ResolveR
   }
 }
 
+/**
+ * A `lookup` that always answers with the validated address. Node 20+ asks for
+ * every address at once (`all: true`, for its IPv4/IPv6 fallback) and then
+ * expects a list; the single-address form fails with ERR_INVALID_IP_ADDRESS.
+ */
+export function pinnedLookup(pinnedIp: string): LookupFunction {
+  const family = isIP(pinnedIp);
+  return (_hostname, options, callback) => {
+    if (options.all) callback(null, [{ address: pinnedIp, family }]);
+    else callback(null, pinnedIp, family);
+  };
+}
+
 /** Pin a validated address into the transport so DNS rebinding cannot swap targets mid-request. */
 async function pinnedRequest(
   urlString: string,
@@ -214,7 +227,6 @@ async function pinnedRequest(
   const transport = isHttps ? https : http;
   const defaultPort = isHttps ? 443 : 80;
   const port = u.port ? parseInt(u.port, 10) : defaultPort;
-  const family = pinnedIp.includes(':') ? 6 : 4;
 
   return new Promise((resolve, reject) => {
     const req = transport.request({
@@ -227,7 +239,7 @@ async function pinnedRequest(
         'User-Agent': opts.userAgent,
       },
       servername: u.hostname,
-      lookup: (_hostname, _options, callback) => callback(null, pinnedIp, family),
+      lookup: pinnedLookup(pinnedIp),
       timeout: opts.timeoutMs,
     }, (res) => {
       res.resume();
