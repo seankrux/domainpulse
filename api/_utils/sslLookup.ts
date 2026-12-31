@@ -112,7 +112,8 @@ function viaDirectTls(host: string, pinnedIp: string): Promise<SSLResult> {
 
       const now = new Date();
       const daysUntilExpiry = Math.ceil((validTo.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-      const issuer = cert.issuer?.CN || cert.issuer?.O || 'Unknown';
+      // A repeated name attribute arrives as an array; show the first value.
+      const issuer = [cert.issuer?.CN].flat()[0] || [cert.issuer?.O].flat()[0] || 'Unknown';
       const cipher = socket.getCipher();
 
       resolve({
