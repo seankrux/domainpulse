@@ -39,10 +39,14 @@ export const loadQaResults = async (): Promise<Map<string, { formCheck: Domain['
   try {
     const res = await fetch('/qa-results.json', { cache: 'no-store' });
     if (!res.ok) return map;
-    const data = (await res.json()) as QaResultsFile;
+    const data = (await res.json()) as Partial<QaResultsFile> | null;
+    if (!Array.isArray(data?.reports)) return map;
     const lastRun = data.generatedAt ? new Date(data.generatedAt) : undefined;
-    for (const report of data.reports ?? []) {
-      map.set(normalizeKey(report.url), {
+    for (const report of data.reports) {
+      if (typeof report?.url !== 'string') continue;
+      const key = normalizeKey(report.url);
+      if (!key) continue;
+      map.set(key, {
         formCheck: { status: asFormStatus(report.formStatus), lastRun, results: report.forms ?? [] },
         callCheck: { status: asCallStatus(report.callStatus), lastRun, results: report.calls ?? [] },
       });
