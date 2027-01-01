@@ -23,12 +23,10 @@ export const ExpiryBadge: React.FC<ExpiryBadgeProps> = ({ expiry, onClick }) => 
   const colorClass = expiryColor(expiry.status);
   const label = expiryLabel(expiry.status);
 
-  let displayLabel = label;
-  if (expiry.daysUntilExpiry !== undefined && expiry.status === "active") {
-    displayLabel = `${expiry.daysUntilExpiry}d`;
-  } else if (expiry.status === "expiring") {
-    displayLabel = `${expiry.daysUntilExpiry}d`;
-  }
+  const days = expiry.daysUntilExpiry;
+  const hasCountdown = (expiry.status === "active" || expiry.status === "expiring")
+    && typeof days === "number" && Number.isFinite(days);
+  const displayLabel = hasCountdown ? `${days}d` : label;
 
   return (
     <button
