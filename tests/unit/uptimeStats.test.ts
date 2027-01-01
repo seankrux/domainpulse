@@ -54,6 +54,27 @@ describe('uptimeStats', () => {
     expect(incidents[0]!.status).toBe(DomainStatus.Down);
   });
 
+  it('keeps unknown readings out of an outage streak', () => {
+    const base = new Date('2026-11-29T00:00:00Z');
+    const now = new Date(base.getTime() + 300_000);
+    const history = [
+      makeRecord(DomainStatus.Down, 60_000, base),
+      makeRecord(DomainStatus.Unknown, 120_000, base),
+    ];
+    expect(computeUptimeSummary(history, base, 'all', now)).toMatchObject({
+      currentStreakStatus: 'unknown',
+      currentStreakMs: 0,
+    });
+    expect(computeUptimeSummary([
+      ...history,
+      makeRecord(DomainStatus.Error, 180_000, base),
+      makeRecord(DomainStatus.Down, 240_000, base),
+    ], base, 'all', now)).toMatchObject({
+      currentStreakStatus: 'down',
+      currentStreakMs: 120_000,
+    });
+  });
+
   it('computes uptime summary', () => {
     const summary = computeUptimeSummary(history, addedAt, 'since_added', now);
     expect(summary.uptimePercent).toBe(60);
