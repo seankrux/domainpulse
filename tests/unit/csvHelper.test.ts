@@ -44,9 +44,7 @@ describe('csvHelper', () => {
 
   describe('parseCSV', () => {
     it('should parse valid CSV content', () => {
-      const csvContent = `url,status,latency
-google.com,ALIVE,45
-github.com,ALIVE,120`;
+      const csvContent = `url,status,latency\ngoogle.com,ALIVE,45\ngithub.com,ALIVE,120`;
 
       const result = parseCSV(csvContent);
       expect(result).toHaveLength(2);
@@ -55,8 +53,7 @@ github.com,ALIVE,120`;
     });
 
     it('should handle CSV with extra whitespace', () => {
-      const csvContent = `  url  ,  status  ,  latency
-  google.com  ,  ALIVE  ,  45  `;
+      const csvContent = `  url  ,  status  ,  latency\n  google.com  ,  ALIVE  ,  45  `;
 
       const result = parseCSV(csvContent);
       expect(result).toHaveLength(1);
@@ -64,20 +61,14 @@ github.com,ALIVE,120`;
     });
 
     it('should skip empty lines', () => {
-      const csvContent = `url,status,latency
-
-google.com,ALIVE,45
-
-github.com,ALIVE,120
-`;
+      const csvContent = `url,status,latency\n\ngoogle.com,ALIVE,45\n\ngithub.com,ALIVE,120\n`;
 
       const result = parseCSV(csvContent);
       expect(result).toHaveLength(2);
     });
 
     it('should handle CSV with missing optional fields', () => {
-      const csvContent = `url
-google.com`;
+      const csvContent = `url\ngoogle.com`;
 
       const result = parseCSV(csvContent);
       expect(result).toHaveLength(1);
@@ -106,6 +97,33 @@ google.com`;
   });
 
   describe('exportToCSV', () => {
+
+    it('leaves invalid dates blank and still exports every domain', async () => {
+      const invalidDate = new Date(NaN);
+      // Spy on Blob to capture the content passed to it
+      const originalBlob = global.Blob;
+      let capturedContent: string | undefined;
+      global.Blob = class extends originalBlob {
+        constructor(parts: BlobPart[], options?: BlobPropertyBag) {
+          super(parts, options);
+          if (parts[0] && typeof parts[0] === 'string') {
+            capturedContent = parts[0];
+          }
+        }
+      } as any;
+
+      exportToCSV([
+        { ...mockDomains[0]!, lastChecked: invalidDate },
+        { ...mockDomains[1]!, lastChecked: new Date('2024-02-01'), addedAt: invalidDate },
+      ]);
+
+      global.Blob = originalBlob;
+
+      expect(capturedContent).toBeDefined();
+      const rows = (capturedContent || '').split('\n');
+      expect(rows[1]).toBe('google.com,ALIVE,200,45,,2024-01-01T00:00:00.000Z');
+      expect(rows[2]).toBe('github.com,ALIVE,200,120,2024-02-01T00:00:00.000Z,');
+    });
     it('should call document methods for download', () => {
       exportToCSV(mockDomains);
       expect(global.URL.createObjectURL).toHaveBeenCalled();
