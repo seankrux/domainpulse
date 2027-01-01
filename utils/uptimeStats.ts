@@ -76,7 +76,7 @@ export function computeIncidents(history: StatusRecord[], now: Date = new Date()
 }
 
 export function formatDuration(ms: number): string {
-  if (ms < 0) return '0m';
+  if (!Number.isFinite(ms) || ms < 0) return '0m';
   const totalMinutes = Math.floor(ms / 60000);
   const days = Math.floor(totalMinutes / (60 * 24));
   const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
