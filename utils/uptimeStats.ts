@@ -25,7 +25,11 @@ export function filterHistoryByWindow(
   if (window === 'all') return history;
 
   const cutoff = historyCutoff(window, addedAt, now);
-  return history.filter((r) => r.timestamp.getTime() >= cutoff);
+  const latest = now.getTime();
+  return history.filter((record) => {
+    const timestamp = record.timestamp.getTime();
+    return timestamp >= cutoff && timestamp <= latest;
+  });
 }
 
 export function computeUptimePercent(history: StatusRecord[]): number | null {

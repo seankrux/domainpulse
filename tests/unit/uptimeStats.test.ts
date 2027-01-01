@@ -33,6 +33,18 @@ describe('uptimeStats', () => {
     expect(filtered).toHaveLength(5);
   });
 
+
+  it('excludes future records from bounded uptime windows', () => {
+    const lastDay = [
+      makeRecord(DomainStatus.Alive, -24 * 60 * 60 * 1000, now),
+      makeRecord(DomainStatus.Down, 0, now),
+      makeRecord(DomainStatus.Alive, 60_000, now),
+    ];
+    expect(filterHistoryByWindow(lastDay, addedAt, '24h', now)).toEqual(lastDay.slice(0, 2));
+    expect(filterHistoryByWindow(lastDay, addedAt, 'since_added', now)).toEqual(lastDay.slice(0, 2));
+    expect(filterHistoryByWindow(lastDay, addedAt, 'all', now)).toBe(lastDay);
+  });
+
   it('computes uptime percent', () => {
     expect(computeUptimePercent(history)).toBe(60);
     expect(computeUptimePercent([])).toBeNull();
