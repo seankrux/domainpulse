@@ -449,6 +449,7 @@ export const DomainTable: React.FC<DomainTableProps> = ({
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copyFeedbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const headerCheckboxRef = useRef<HTMLInputElement>(null);
 
   const startEdit = (domain: Domain) => { setEditingId(domain.id); setEditValue(domain.url); };
@@ -466,12 +467,15 @@ export const DomainTable: React.FC<DomainTableProps> = ({
   const copyToClipboard = async (text: string, id: string) => {
     try {
       await navigator.clipboard.writeText(text);
+      clearTimeout(copyFeedbackTimer.current);
       setCopiedId(id);
-      setTimeout(() => setCopiedId(null), 2000);
+      copyFeedbackTimer.current = setTimeout(() => setCopiedId(null), 2000);
     } catch (error) {
       logger.error("Failed to copy to clipboard:", error);
     }
   };
+
+  useEffect(() => () => clearTimeout(copyFeedbackTimer.current), []);
 
   const allSelected = domains.length > 0 && domains.every((d) => selectedIds.has(d.id));
   const someSelected = domains.some((d) => selectedIds.has(d.id));
