@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { DomainGroup } from '../types';
 import { X, Plus, Trash2, Edit2, Check, Palette, Save } from 'lucide-react';
 import { generateId } from '../utils/id';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 // Predefined color palette
 const COLOR_PALETTE: string[] = [
@@ -37,6 +38,9 @@ export const GroupManager: React.FC<GroupManagerProps> = ({
   onRemoveGroup,
   onClose
 }) => {
+  const titleId = useId();
+  const descriptionId = useId();
+  const dialogRef = useFocusTrap({ initialFocus: 'button', onEscape: onClose });
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -73,11 +77,19 @@ export const GroupManager: React.FC<GroupManagerProps> = ({
 
   return (
     <div data-testid="group-manager-modal" className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-zinc-900 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={dialogRef}
+        className="bg-zinc-900 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+      >
         <div className="sticky top-0 bg-zinc-900 border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-white">Manage Groups</h2>
-            <p className="text-sm text-zinc-400">Organize domains into groups</p>
+            <h2 id={titleId} className="text-lg font-semibold text-white">Manage Groups</h2>
+            <p id={descriptionId} className="text-sm text-zinc-400">Organize domains into groups</p>
           </div>
           <button
             onClick={onClose}
